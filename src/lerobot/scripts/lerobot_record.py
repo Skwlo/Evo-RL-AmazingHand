@@ -85,6 +85,7 @@ from lerobot.processor import make_default_processors
 from lerobot.processor.rename_processor import rename_stats
 from lerobot.robots import (  # noqa: F401
     RobotConfig,
+    amazinghand,
     bi_openarm_follower,
     bi_piper_follower,
     bi_so_follower,
@@ -108,6 +109,7 @@ from lerobot.scripts.recording_hil import (
 from lerobot.scripts.recording_loop import record_loop
 from lerobot.teleoperators import (  # noqa: F401
     TeleoperatorConfig,
+    amazinghand as amazinghand_teleop,
     bi_openarm_leader,
     bi_piper_leader,
     bi_so_leader,
@@ -337,7 +339,10 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
     robot = make_robot_from_config(cfg.robot)
     teleop = make_teleoperator_from_config(cfg.teleop) if cfg.teleop is not None else None
 
-    teleop_action_processor, robot_action_processor, robot_observation_processor = make_default_processors()
+    teleop_action_processor, robot_action_processor, robot_observation_processor = make_default_processors(
+        robot_type=cfg.robot.type,
+        teleop_type=cfg.teleop.type if cfg.teleop is not None else None,
+    )
 
     dataset_features = combine_feature_dicts(
         aggregate_pipeline_dataset_features(

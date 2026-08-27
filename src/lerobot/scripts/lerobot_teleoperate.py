@@ -72,6 +72,7 @@ from lerobot.processor import (
 from lerobot.robots import (  # noqa: F401
     Robot,
     RobotConfig,
+    amazinghand,
     bi_openarm_follower,
     bi_piper_follower,
     bi_so_follower,
@@ -89,6 +90,7 @@ from lerobot.robots import (  # noqa: F401
 from lerobot.teleoperators import (  # noqa: F401
     Teleoperator,
     TeleoperatorConfig,
+    amazinghand as amazinghand_teleop,
     bi_openarm_leader,
     bi_piper_leader,
     bi_so_leader,
@@ -261,7 +263,10 @@ def teleoperate(cfg: TeleoperateConfig):
 
     teleop = make_teleoperator_from_config(cfg.teleop)
     robot = make_robot_from_config(cfg.robot)
-    teleop_action_processor, robot_action_processor, robot_observation_processor = make_default_processors()
+    teleop_action_processor, robot_action_processor, robot_observation_processor = make_default_processors(
+        robot_type=cfg.robot.type,
+        teleop_type=cfg.teleop.type,
+    )
     should_fetch_obs = _teleop_needs_robot_observation(
         cfg.display_data, teleop_action_processor, robot_action_processor
     )

@@ -24,11 +24,18 @@ from .core import RobotAction, RobotObservation
 from .pipeline import IdentityProcessorStep, RobotProcessorPipeline
 
 
-def make_default_teleop_action_processor() -> RobotProcessorPipeline[
+def make_default_teleop_action_processor(
+    *, robot_type: str | None = None, teleop_type: str | None = None
+) -> RobotProcessorPipeline[
     tuple[RobotAction, RobotObservation], RobotAction
 ]:
+    steps = [IdentityProcessorStep()]
+    if robot_type == "amazinghand" and teleop_type == "amazinghand_teleop":
+        from .amazinghand_processor import AmazingHandTeleopToRobotActionProcessorStep
+
+        steps.insert(0, AmazingHandTeleopToRobotActionProcessorStep())
     teleop_action_processor = RobotProcessorPipeline[tuple[RobotAction, RobotObservation], RobotAction](
-        steps=[IdentityProcessorStep()],
+        steps=steps,
         to_transition=robot_action_observation_to_transition,
         to_output=transition_to_robot_action,
     )
@@ -55,8 +62,10 @@ def make_default_robot_observation_processor() -> RobotProcessorPipeline[RobotOb
     return robot_observation_processor
 
 
-def make_default_processors():
-    teleop_action_processor = make_default_teleop_action_processor()
+def make_default_processors(*, robot_type: str | None = None, teleop_type: str | None = None):
+    teleop_action_processor = make_default_teleop_action_processor(
+        robot_type=robot_type, teleop_type=teleop_type
+    )
     robot_action_processor = make_default_robot_action_processor()
     robot_observation_processor = make_default_robot_observation_processor()
     return (teleop_action_processor, robot_action_processor, robot_observation_processor)

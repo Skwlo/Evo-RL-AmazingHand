@@ -471,6 +471,43 @@ CUDA_VISIBLE_DEVICES=<GPU_ID_LIST> accelerate launch \
 
 ### 7) Closed-loop Rollout and Next Round
 
+#### AmazingHand Human-in-the-Loop
+
+AmazingHand is supported by the Human-in-the-loop recorder. The teleoperator
+action processor maps the SO-style leader joint names and `gripper.pos` to the
+AmazingHand follower's `joint_1..joint_5.pos` and `hand_percent.pos` fields.
+Install the hardware dependencies before connecting the robot:
+
+```bash
+pip install -e ".[amazinghand]"
+```
+
+The following command records a policy-assisted round with the two cameras
+used by the AmazingHand setup:
+
+```bash
+lerobot-human-inloop-record \
+  --robot.type=amazinghand \
+  --robot.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B14114559-if00 \
+  --robot.port_hand=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B91045878-if00 \
+  --robot.id=arm \
+  --robot.cameras='{top: {type: opencv, index_or_path: /dev/video0, width: 640, height: 480, fps: 30}, wrist: {type: opencv, index_or_path: /dev/video2, width: 640, height: 480, fps: 30}}' \
+  --teleop.type=amazinghand_teleop \
+  --teleop.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B91045691-if00 \
+  --teleop.id=leader \
+  --dataset.repo_id=<HF_USERNAME_OR_ORG>/<DATASET_NAME_NEXT_ROUND> \
+  --dataset.single_task="Put the black block into the gray box." \
+  --dataset.num_episodes=50 \
+  --dataset.episode_time_s=60 \
+  --dataset.reset_time_s=30 \
+  --dataset.push_to_hub=false \
+  --display_data=true
+```
+
+Set `--dataset.single_task` to the blue-block instruction for the other task.
+Use `/dev/serial/by-id/` paths rather than temporary `/dev/ttyACM*` names when
+the devices are connected.
+
 Deploy the trained policy in human-in-loop mode and collect the next dataset round:
 
 ```bash
