@@ -1,0 +1,3 @@
+file,task,duration_s,size_bytes,sha256,source_run,description
+evo-rl-amazinghand/evorl_hil_blue_side_by_side.mp4,Put the blue block into the black box.,8.434,1709454,07ab14b89a5a9574bb9d3328cca2e8ef83d99cad2c3667ff7e7d8d589f7d3a87,eval_evorl_r1_blue_ema022_test_20260902_200156,"camera1 / camera2 side-by-side HIL demo"
+evo-rl-amazinghand/evorl_hil_black_gray_side_by_side.mp4,Put the black block into the gray box.,18.067,3560971,df2b3c50a93f037cd358f95f6beecf83fe8ce9c9c99bb08bc6a983e79ab4f677,eval_evorl_r1_black_gray_ema018_20260902_200458,"camera1 / camera2 side-by-side HIL demo"

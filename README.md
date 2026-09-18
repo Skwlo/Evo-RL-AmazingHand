@@ -216,7 +216,7 @@ Esc = stop
 
 ## 视频
 
-项目发布包内提供：
+仓库内提供：
 
 - `videos/evo-rl-amazinghand/evorl_hil_blue_side_by_side.mp4`
 - `videos/evo-rl-amazinghand/evorl_hil_black_gray_side_by_side.mp4`
