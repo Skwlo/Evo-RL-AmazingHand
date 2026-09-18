@@ -102,8 +102,6 @@ def _slow_reset_all_arms_to_pose(
         alpha = idx / steps
         action = {key: start_pose[key] + (goal_pose[key] - start_pose[key]) * alpha for key in joint_keys}
         robot.send_action(action)
-        if teleop is not None and not isinstance(teleop, list):
-            teleop.send_feedback(action)
         time.sleep(step_dt_s)
 
     logging.info("Episode ended. Arms returned to the stored reset pose in %.1fs.", duration_s)
@@ -136,7 +134,10 @@ def human_inloop_record(cfg: RecordConfig):
     if cfg.teleop is None:
         raise ValueError("`lerobot-human-inloop-record` requires `teleop` config.")
 
-    cfg.policy_sync_to_teleop = cfg.policy is not None
+    # The policy action is expressed in follower (robot) motor names. Sending it
+    # back to a differently named leader (e.g. SO101) causes a key mismatch and
+    # is not needed for intervention; the policy drives the robot directly.
+    cfg.policy_sync_to_teleop = False
     cfg.intervention_state_machine_enabled = cfg.policy is not None
     cfg.enable_episode_outcome_labeling = True
     cfg.default_episode_success = "failure"

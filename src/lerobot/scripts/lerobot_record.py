@@ -106,7 +106,7 @@ from lerobot.scripts.recording_hil import (
     _capture_policy_runtime_state,  # noqa: F401
     _predict_policy_action_with_acp_inference,  # noqa: F401
 )
-from lerobot.scripts.recording_loop import record_loop
+from lerobot.scripts.recording_loop import _smooth_robot_action, record_loop
 from lerobot.teleoperators import (  # noqa: F401
     TeleoperatorConfig,
     amazinghand as amazinghand_teleop,
@@ -241,6 +241,8 @@ class RecordConfig:
     communication_retry_timeout_s: float = 2.0
     # Sleep interval between communication retries (seconds).
     communication_retry_interval_s: float = 0.1
+    # EMA smoothing for policy actions before they are sent to the robot.
+    action_smoothing_alpha: float = 1.0
 
     def __post_init__(self):
         # HACK: We parse again the cli args here to get the pretrained path if there was one.
@@ -290,6 +292,8 @@ class RecordConfig:
             raise ValueError("`communication_retry_timeout_s` must be >= 0.")
         if self.communication_retry_interval_s <= 0:
             raise ValueError("`communication_retry_interval_s` must be > 0.")
+        if not 0.0 < self.action_smoothing_alpha <= 1.0:
+            raise ValueError("`action_smoothing_alpha` must be in (0, 1].")
 
     @classmethod
     def __get_path_fields__(cls) -> list[str]:
@@ -482,6 +486,7 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
                     acp_inference=cfg.acp_inference,
                     communication_retry_timeout_s=cfg.communication_retry_timeout_s,
                     communication_retry_interval_s=cfg.communication_retry_interval_s,
+                    action_smoothing_alpha=cfg.action_smoothing_alpha,
                 )
 
                 episode_success = None
@@ -531,6 +536,7 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
                         acp_inference=cfg.acp_inference,
                         communication_retry_timeout_s=cfg.communication_retry_timeout_s,
                         communication_retry_interval_s=cfg.communication_retry_interval_s,
+                        action_smoothing_alpha=cfg.action_smoothing_alpha,
                     )
 
                 if events["rerecord_episode"]:

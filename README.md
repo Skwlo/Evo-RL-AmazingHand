@@ -1,631 +1,232 @@
-<h1 align="center">Evo-RL</h1>
+# Evo-RL-AmazingHand
 
-<p align="center">
-  <a href="https://MINT-SJTU.github.io/Evo-RL/"><img alt="project website" src="https://img.shields.io/badge/Project-Website-0ea5e9"/></a>
-  <a href="https://github.com/huggingface/lerobot"><img alt="lerobot version" src="https://img.shields.io/badge/LeRobot-0.4.4-f59e0b"/></a>
-  <a href="https://evorl.example.com/wechat-post"><img alt="wechat post" src="https://img.shields.io/badge/WeChat-Official%20Post-07c160"/></a>
-  <a href="#community-channels"><img alt="wechat group join us" src="https://img.shields.io/badge/WeChat%20Group-Join%20Us-a855f7?logo=wechat&logoColor=white"/></a>
-  <a href="#citation"><img alt="paper coming soon" src="https://img.shields.io/static/v1?label=Paper&message=Coming%20Soon&color=9ca3af"/></a>
-  <a href="#model--dataset"><img alt="hugging face model coming soon" src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20Model&message=Coming%20Soon&color=9ca3af"/></a>
-  <a href="https://huggingface.co/datasets/MINT-SJTU/RW-RL-Dataset"><img alt="RW-RL dataset on Hugging Face" src="https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-RW--RL-ffcc4d"/></a>
-  <a href="./LICENSE"><img alt="license" src="https://img.shields.io/badge/License-Apache--2.0-ef4444"/></a>
-</p>
+将 Evo-RL 的真实机器人迭代式强化学习流程接入 SO-101 + AmazingHand，包含价值函数训练、Value/Advantage/Indicator 推理、Advantage-Conditioned Policy 训练、Human-in-the-Loop 数据采集和真机评测。
 
-<p align="center"><strong>SJTU &amp; Evo-Tech</strong></p>
-
-<p align="center"><strong>Architecture Overview</strong></p>
-
-<p align="center">
-  <img alt="Evo-RL Pipeline Overview" src="./website/assets/images/overview.png" width="96%"/>
-</p>
-
-## 🎯 Evo-RL Focus
-
-- **Open real-world RL on two platforms**: we build and release full real-world RL pipelines on SO101 and AgileX (PiPER/PiPER-X).
-- **Open code, models, and datasets for reproducibility**: we continuously release runnable offline RL assets so more people can reproduce results and apply them to real-world tasks.
-- **Open algorithm and community co-evolution**: we reproduce existing real-world RL methods, propose new methods, and keep publishing data/benchmarks to grow a collaborative open-source community.
-
-## 🚀 News
-
-- **[2026-06-30]** Added a detailed Hugging Face dataset card for the RW-RL Dataset, including visual examples, release statistics, file layout, modalities, and download instructions.
-- **[2026-03-07]** Added AgileX (PiPER/PiPER-X) support for real-world RL.
-- **[2026-02-26]** First SO101 real-world RL baseline and reproducible CLI workflow are released.
-
-## 🧭 Table of Contents
-
-| Getting Started                        | Training Pipeline                                                            | Project Info                                |
-| -------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------- |
-| [⚡ Quick Start](#quick-start)         | [4) Value Function Training](#value-function-training)                       | [Model & Dataset](#model--dataset)          |
-| [1) Installation](#installation)       | [5) Value Inference](#value-inference)                                       | [Community Channels](#community-channels)   |
-| [2) Hardware Setup](#hardware-setup)   | [6) Policy Training](#policy-training)                                       | [Affiliations](#affiliations)               |
-| [3) Data Collection](#data-collection) | [7) Closed-loop Rollout and Next Round](#closed-loop-rollout-and-next-round) | [Citation](#citation) / [License](#license) |
-
-<p align="center"><strong>Value Visual Results</strong></p>
-
-<p align="center"><small><strong>Success Case</strong></small></p>
-
-<p align="center">
-  <img alt="Value Overlay Success Episode 0405" src="./website/assets/gifs/value_success.gif" width="96%"/>
-</p>
-
-<p align="center"><small><strong>Failure Case</strong></small></p>
-
-<p align="center">
-  <img alt="Value Overlay Failure Episode 0697" src="./website/assets/gifs/value_failure.gif" width="96%"/>
-</p>
-
-<p align="center"><strong>Policy Rollout Visual Results</strong></p>
-
-<p align="center">
-  <img alt="Policy Rollout Result 1" src="./website/assets/gifs/policy_rollout_1.gif" width="48%"/>
-  <img alt="Policy Rollout Result 2" src="./website/assets/gifs/policy_rollout_2.gif" width="48%"/>
-</p>
-
-<p align="center"><strong>Human-in-the-Loop Visual Results</strong></p>
-
-<p align="center">
-  <img alt="Human-in-the-Loop Result 1" src="./website/assets/gifs/hitl_1.gif" width="48%"/>
-  <img alt="Human-in-the-Loop Result 2" src="./website/assets/gifs/hitl_2.gif" width="48%"/>
-</p>
-
-<a id="quick-start"></a>
-
-## ⚡ Quick Start
-
-**LeRobot-aligned foundation:** we use LeRobot as the base of this codebase because its inference and data-collection logic are highly aligned with real-world RL workflows.
-
-<a id="installation"></a>
-
-### 1) Installation
-
-```bash
-git clone https://github.com/MINT-SJTU/Evo-RL.git
-cd Evo-RL
-conda create -y -n evo-rl python=3.10
-conda activate evo-rl
-pip install -e .
-```
-
-For setup details and platform-specific dependencies, follow the official [LeRobot configuration guide](https://huggingface.co/docs/lerobot/installation).
-
-<a id="hardware-setup"></a>
-
-### 2) Hardware Setup
-
-#### SO Series (SO100/SO101)
-
-For SO-series setup, please follow the [official tutorial](https://wiki.seeedstudio.com/cn/lerobot_so100m/) in detail and complete all installation and configuration steps there before continuing.
-The examples below use **SO101** as the reference configuration.
-
-#### Device path recommendation
-
-Recommended path strategy:
-
-- **Robot serial:** use `/dev/serial/by-id/` (stable across reboots).
-- **Cameras:** prefer `/dev/v4l/by-id/`; if IDs are not unique, use `/dev/v4l/by-path/`.
-- In examples below: robot ports use `by-id`, camera paths use `by-path`.
-
-You can inspect available stable paths with:
-
-```bash
-ls -l /dev/serial/by-id/
-ls -l /dev/v4l/by-id/
-ls -l /dev/v4l/by-path/
-```
-
-For single-arm users, no major changes are required. After setup, run the command below to verify your system is ready for the next stage:
-
-```bash
-lerobot-teleoperate \
-  --robot.type=so101_follower \
-  --robot.port=/dev/serial/by-id/<SO101_FOLLOWER_PORT> \
-  --robot.id=my_so101_follower \
-  --teleop.type=so101_leader \
-  --teleop.port=/dev/serial/by-id/<SO101_LEADER_PORT> \
-  --teleop.id=my_so101_leader
-```
-
-For dual-arm users, we recommend mirroring the mechanical parts corresponding to servos 4/5/6 on the left leader and left follower arms, which usually provides a more natural bimanual operation feel.
-
-Before running the dual-arm command, make sure calibration files exist under `~/.cache/huggingface/lerobot/calibration/` like:
+## 项目流程
 
 ```text
-calibration/
-├── robots
-│   └── so_follower
-│       ├── bi_so101_follower_left.json
-│       └── bi_so101_follower_right.json
-└── teleoperators
-    └── so_leader
-        ├── bi_so101_leader_left.json
-        └── bi_so101_leader_right.json
+演示数据 + HIL rollout
+        ↓
+整理为一个 Evo-RL round
+        ↓
+训练 Value Function
+        ↓
+推理 value / advantage / indicator
+        ↓
+训练 Advantage-Conditioned Policy
+        ↓
+真机 HIL rollout
+        ↓
+进入下一轮
 ```
 
-This layout is slightly different from single-arm setup.
+## 已实现内容
 
-Then run this command to verify dual-arm setup:
+- `amazinghand` robot、teleoperator 和 processor。
+- HIL 采集以及 episode success/failure 标签。
+- value 训练与 value 推理。
+- ACP indicator 注入策略任务文本。
+- 离线 ACP 条件对比。
+- 真机 HIL 评测脚本。
+- 多轮数据准备脚本。
+
+## 硬件
+
+| 设备 | 示例路径 |
+|---|---|
+| SO-101 follower | `/dev/serial/by-id/...` |
+| AmazingHand | `/dev/serial/by-id/...` |
+| SO-101 leader | `/dev/serial/by-id/...` |
+| Camera 1 | `/dev/video0` 或 `by-path` |
+| Camera 2 | `/dev/video2` 或 `by-path` |
+
+不要长期依赖 `/dev/ttyACM*`，USB 重插后编号会变化。
+
+## 安装
 
 ```bash
-lerobot-teleoperate \
-  --robot.type=bi_so_follower \
-  --robot.left_arm_config.port=/dev/serial/by-id/<LEFT_FOLLOWER_PORT> \
-  --robot.right_arm_config.port=/dev/serial/by-id/<RIGHT_FOLLOWER_PORT> \
-  --robot.id=bi_so101_follower \
-  --teleop.type=bi_so_leader \
-  --teleop.left_arm_config.port=/dev/serial/by-id/<LEFT_LEADER_PORT> \
-  --teleop.right_arm_config.port=/dev/serial/by-id/<RIGHT_LEADER_PORT> \
-  --teleop.id=bi_so101_leader
+git clone git@github.com:<USERNAME>/Evo-RL-AmazingHand.git
+cd Evo-RL-AmazingHand
+
+conda create -n evo-rl python=3.10 -y
+conda activate evo-rl
+pip install -e ".[amazinghand]"
 ```
 
-#### Camera configuration
-
-Before data collection, validate camera mapping first.
-
-Check whether each camera supports your target setting (for example, `640x480 @ 30`):
+检查机器人注册：
 
 ```bash
-v4l2-ctl -d /dev/v4l/by-path/<CAM_PATH> --list-formats-ext
+python -c "from lerobot.robots import make_robot_from_config; print('ok')"
 ```
 
-Single-arm camera check (example):
+## 主要目录
+
+```text
+src/lerobot/robots/amazinghand/                 AmazingHand robot
+src/lerobot/teleoperators/amazinghand/          AmazingHand teleoperator
+src/lerobot/processor/amazinghand_processor.py  动作处理
+src/lerobot/rl/acp_*.py                          indicator 与 ACP 注入
+src/lerobot/scripts/lerobot_value_train.py       value 训练
+src/lerobot/scripts/lerobot_value_infer.py       value/advantage/indicator 推理
+src/lerobot/scripts/lerobot_prepare_evorl_round.py
+src/lerobot/scripts/lerobot_offline_acp_eval.py
+run_evorl_blue_eval.sh                          蓝块任务 HIL 评测入口
+outputs/                                        本机训练与评测产物，不提交 GitHub
+```
+
+## 准备一轮数据
 
 ```bash
-lerobot-teleoperate \
-  --robot.type=so101_follower \
-  --robot.port=/dev/serial/by-id/<SO101_FOLLOWER_PORT> \
-  --robot.id=my_so101_follower \
-  --robot.cameras='{ front: {type: opencv, index_or_path: "/dev/v4l/by-path/<FRONT_CAM>", width: 640, height: 480, fps: 30}}' \
-  --teleop.type=so101_leader \
-  --teleop.port=/dev/serial/by-id/<SO101_LEADER_PORT> \
-  --teleop.id=my_so101_leader \
-  --display_data=true
+python -m lerobot.scripts.lerobot_prepare_evorl_round \
+  --demo-root=/path/to/demo_dataset \
+  --hil-root=/path/to/hil_dataset \
+  --output-root=outputs/datasets/<ROUND_NAME> \
+  --output-repo-id=<HF_USERNAME_OR_ORG>/<ROUND_NAME>
 ```
 
-Dual-arm camera check (example):
+数据准备脚本会：
 
-```bash
-lerobot-teleoperate \
-  --robot.type=bi_so_follower \
-  --robot.left_arm_config.port=/dev/serial/by-id/<LEFT_FOLLOWER_PORT> \
-  --robot.right_arm_config.port=/dev/serial/by-id/<RIGHT_FOLLOWER_PORT> \
-  --robot.id=my_bi_so101_follower \
-  --robot.left_arm_config.cameras='{ wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<LEFT_WRIST_CAM_PATH>", width: 640, height: 480, fps: 30}}' \
-  --robot.right_arm_config.cameras='{ wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<RIGHT_WRIST_CAM_PATH>", width: 640, height: 480, fps: 30}, front: {type: opencv, index_or_path: "/dev/v4l/by-path/<FRONT_CAM_PATH>", width: 640, height: 480, fps: 30}}' \
-  --teleop.type=bi_so_leader \
-  --teleop.left_arm_config.port=/dev/serial/by-id/<LEFT_LEADER_PORT> \
-  --teleop.right_arm_config.port=/dev/serial/by-id/<RIGHT_LEADER_PORT> \
-  --teleop.id=my_bi_so101_leader \
-  --display_data=true
+- 合并 demonstration 与 HIL rollout；
+- 保留 success/failure；
+- 统一摄像头字段；
+- 标记 demonstration 中的 policy action 为无效占位；
+- 保留 HIL policy action；
+- 修正并记录越界 hand action；
+- 生成 `evorl_round_manifest.json`。
+
+第一轮数据统计：
+
+```text
+episodes: 251
+frames: 153095
+success: 243
+failure: 8
 ```
 
-For dual-arm camera mapping, it is fine to attach `front` under either the left-arm or right-arm camera config. If you use more camera views, place them under either the left or right arm camera config as well.
-
-If needed, you can also use temporary device paths (for example `/dev/ttyACM*` and `/dev/video*`) during initial debugging.
-
-<a id="agilex-piper-setup"></a>
-
-#### AgileX (PiPER/PiPER-X)
-
-PiPER commands use the USB-CAN adapter's stable `ID_SERIAL_SHORT` instead of a temporary Linux
-`canN` name. List the connected adapters with:
-
-```bash
-for device in /sys/class/net/*; do
-  [ "$(cat "$device/type" 2>/dev/null)" = "280" ] || continue
-  serial=$(udevadm info --query=property --path="$device" | sed -n 's/^ID_SERIAL_SHORT=//p')
-  echo "$(basename "$device"): $serial"
-done
-```
-
-Then configure the adapters needed for the run:
-
-```bash
-lerobot-setup-can --mode=setup \
-  --usb_can_serials=<USB_CAN_SERIAL_1>,<USB_CAN_SERIAL_2>,<USB_CAN_SERIAL_3>,<USB_CAN_SERIAL_4>
-```
-
-For single-arm users, run the command below to verify the system is ready:
-
-```bash
-lerobot-teleoperate \
-  --robot.type=piperx_follower \
-  --robot.port=<FOLLOWER_USB_CAN_SERIAL> \
-  --robot.id=my_piperx_follower \
-  --teleop.type=piperx_leader \
-  --teleop.port=<LEADER_USB_CAN_SERIAL> \
-  --teleop.id=my_piperx_leader
-```
-
-For bimanual users, run this command to verify dual-arm teleoperation:
-
-```bash
-lerobot-teleoperate \
-  --robot.type=bi_piperx_follower \
-  --robot.id=my_bi_piperx_follower \
-  --robot.left_arm_config.port=<LEFT_FOLLOWER_USB_CAN_SERIAL> \
-  --robot.right_arm_config.port=<RIGHT_FOLLOWER_USB_CAN_SERIAL> \
-  --teleop.type=bi_piperx_leader \
-  --teleop.id=my_bi_piperx_leader \
-  --teleop.left_arm_config.port=<LEFT_LEADER_USB_CAN_SERIAL> \
-  --teleop.right_arm_config.port=<RIGHT_LEADER_USB_CAN_SERIAL>
-```
-
-For PiPER (non-X), replace `bi_piperx_follower`/`bi_piperx_leader` with `bi_piper_follower`/`bi_piper_leader`.
-
-<a id="data-collection"></a>
-
-### 3) Data Collection
-
-Collect rollout data with `lerobot-human-inloop-record`.
-
-#### SO Series (SO100/SO101)
-
-Bimanual template:
-
-```bash
-lerobot-human-inloop-record \
-  --robot.type=bi_so_follower \
-  --robot.left_arm_config.port=/dev/serial/by-id/<LEFT_FOLLOWER_PORT> \
-  --robot.right_arm_config.port=/dev/serial/by-id/<RIGHT_FOLLOWER_PORT> \
-  --robot.id=my_bi_so101_follower \
-  --robot.left_arm_config.cameras='{ wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<LEFT_WRIST_CAM_PATH>", width: 640, height: 480, fps: 30, fourcc: "MJPG"}}' \
-  --robot.right_arm_config.cameras='{ wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<RIGHT_WRIST_CAM_PATH>", width: 640, height: 480, fps: 30, fourcc: "MJPG"}, front: {type: intelrealsense, serial_number_or_name: "<REALSENSE_SN>", width: 640, height: 480, fps: 30, warmup_s: 2}}' \
-  --teleop.type=bi_so_leader \
-  --teleop.left_arm_config.port=/dev/serial/by-id/<LEFT_LEADER_PORT> \
-  --teleop.right_arm_config.port=/dev/serial/by-id/<RIGHT_LEADER_PORT> \
-  --teleop.id=my_bi_so101_leader \
-  --dataset.repo_id=<HF_USERNAME_OR_ORG>/<DATASET_NAME> \
-  --dataset.single_task="<YOUR_TASK_DESCRIPTION>" \
-  --dataset.num_episodes=<NUM_EPISODES> \
-  --dataset.episode_time_s=<EPISODE_SECONDS> \
-  --dataset.reset_time_s=<RESET_SECONDS> \
-  --dataset.push_to_hub=true \
-  --display_data=true
-```
-
-Recommendation: use **`fourcc: "MJPG"`** for OpenCV and **`warmup_s`** for RealSense. In this example `front` uses RealSense, but you can switch it to OpenCV with the same structure.
-
-#### AgileX (PiPER/PiPER-X)
-
-Bimanual template (left/right, PiPER-X example):
-
-```bash
-lerobot-human-inloop-record \
-  --robot.type=bi_piperx_follower \
-  --robot.id=my_bi_piperx_follower \
-  --robot.left_arm_config.port=<LEFT_FOLLOWER_USB_CAN_SERIAL> \
-  --robot.right_arm_config.port=<RIGHT_FOLLOWER_USB_CAN_SERIAL> \
-  --teleop.type=bi_piperx_leader \
-  --teleop.id=my_bi_piperx_leader \
-  --teleop.left_arm_config.port=<LEFT_LEADER_USB_CAN_SERIAL> \
-  --teleop.right_arm_config.port=<RIGHT_LEADER_USB_CAN_SERIAL> \
-  --dataset.repo_id=<HF_USERNAME_OR_ORG>/<DATASET_NAME> \
-  --dataset.single_task="<YOUR_TASK_DESCRIPTION>" \
-  --dataset.num_episodes=<NUM_EPISODES> \
-  --dataset.episode_time_s=<EPISODE_SECONDS> \
-  --dataset.reset_time_s=<RESET_SECONDS> \
-  --dataset.push_to_hub=true \
-  --display_data=true
-```
-
-Hotkeys:
-
-- `i`: toggle intervention mode (policy <-> teleop takeover)
-- `s`: mark success and end current episode
-- `f`: mark failure and end current episode
-- `Right Arrow`: end the current loop early
-- `Left Arrow`: end early and re-record the current episode
-- `Esc`: stop the recording session
-
-Quick quality check:
-
-```bash
-lerobot-dataset-report --dataset <HF_USERNAME_OR_ORG>/<DATASET_NAME>
-```
-
-This prints: dataset meta, totals, episode-length stats/histogram, success/intervention metrics, task list, and full feature schema.
-
-<a id="value-function-training"></a>
-
-### 4) Value Function Training
-
-Train the value function on the current dataset. Current default: [Pi\*0.6](https://www.pi.website/blog/pistar06) (`--value.type=pistar06`).
-
-Single-GPU template:
+## 训练 Value Function
 
 ```bash
 lerobot-value-train \
   --dataset.repo_id=<HF_USERNAME_OR_ORG>/<DATASET_NAME> \
+  --dataset.root=outputs/datasets/<ROUND_NAME> \
   --value.type=pistar06 \
   --value.dtype=bfloat16 \
-  --value.push_to_hub=true \
-  --value.repo_id=<HF_USERNAME_OR_ORG>/<VALUE_MODEL_REPO> \
-  --batch_size=64 \
+  --value.device=cuda \
+  --value.push_to_hub=false \
+  --batch_size=4 \
+  --steps=60000 \
+  --log_freq=20 \
+  --save_checkpoint=true \
+  --save_freq=5000 \
   --output_dir=outputs/value_train/<RUN_NAME> \
   --job_name=<RUN_NAME> \
-  --wandb.enable=true
+  --wandb.enable=false
 ```
 
-Multi-GPU template:
-
-```bash
-CUDA_VISIBLE_DEVICES=<GPU_ID_LIST> accelerate launch \
-  --multi_gpu \
-  --num_processes=<NUM_GPUS> \
-  --mixed_precision=bf16 \
-  $(which lerobot-value-train) \
-  --batch_size=32/<NUM_GPUS> \
-  <VALUE_TRAIN_ARGS>
-```
-
-To plug in a different value function, minimal path in this repo:
-
-- Add `src/lerobot/values/<your_value>/configuration_<your_value>.py` with `@PreTrainedConfig.register_subclass("<your_value>")`.
-- Add `src/lerobot/values/<your_value>/modeling_<your_value>.py` with `<YourValue>Policy(PreTrainedPolicy)` (implement at least `forward`, `predict_value`, and `build_training_raw_batch_hook` for `lerobot-value-train`).
-- Add `src/lerobot/values/<your_value>/processor_<your_value>.py` with `make_<your_value>_pre_post_processors(...)`.
-- Remove/replace the current `pistar06`-only type checks in `src/lerobot/configs/value_train.py` and `src/lerobot/scripts/lerobot_value_infer.py`.
-
-<a id="value-inference"></a>
-
-### 5) Value Inference
-
-Infer value signals and write value/advantage/indicator back to the dataset:
-
-- `value`: estimated return-to-go of the current frame.
-- `advantage`: relative improvement signal (higher means better-than-baseline trajectory quality).
-- `indicator`: binarized training tag derived from advantage.
-
-Single-GPU template:
+## Value / Advantage / Indicator 推理
 
 ```bash
 lerobot-value-infer \
   --dataset.repo_id=<HF_USERNAME_OR_ORG>/<DATASET_NAME> \
+  --dataset.root=outputs/datasets/<ROUND_NAME> \
   --inference.checkpoint_path=outputs/value_train/<RUN_NAME> \
   --runtime.device=cuda \
   --runtime.batch_size=64 \
   --acp.enable=true \
   --acp.n_step=50 \
   --acp.positive_ratio=0.3 \
-  --acp.value_field=complementary_info.value_<TAG> \
-  --acp.advantage_field=complementary_info.advantage_<TAG> \
-  --acp.indicator_field=complementary_info.acp_indicator_<TAG> \
-  --output_dir=outputs/value_infer/<RUN_NAME> \
-  --job_name=<RUN_NAME>.infer
+  --acp.value_field=complementary_info.value \
+  --acp.advantage_field=complementary_info.advantage \
+  --acp.indicator_field=complementary_info.acp_indicator \
+  --output_dir=outputs/value_infer/<RUN_NAME>
 ```
 
-Multi-GPU template:
-
-```bash
-CUDA_VISIBLE_DEVICES=<GPU_ID_LIST> accelerate launch \
-  --multi_gpu \
-  --num_processes=<NUM_GPUS> \
-  --mixed_precision=bf16 \
-  $(which lerobot-value-infer) \
-  <VALUE_INFER_ARGS>
-```
-
-Parameter notes:
-
-```bash
---acp.n_step: n-step advantage horizon.
---acp.positive_ratio: positive label ratio after advantage binarization (e.g., 0.3 = top 30% per task).
-```
-
-Expected new columns:
-
-```bash
-complementary_info.value_<TAG>
-complementary_info.advantage_<TAG>
-complementary_info.acp_indicator_<TAG>
-```
-
-These columns are written back to the original dataset specified by `--dataset.repo_id`.
-
-<a id="policy-training"></a>
-
-### 6) Policy Training
-
-Train the policy with advantage-conditioned tags.
-**Policy requirement:** it must support **text/task input**, because Advantage-Conditioned tags are injected into **task text**.
-
-Single-GPU template:
+## 训练 ACP 策略
 
 ```bash
 lerobot-train \
   --dataset.repo_id=<HF_USERNAME_OR_ORG>/<DATASET_NAME> \
-  --policy.type=<POLICY_TYPE> \
-  --policy.pretrained_path=<POLICY_PRETRAINED_PATH> \
+  --dataset.root=outputs/datasets/<ROUND_NAME> \
+  --policy.path=<BASE_POLICY_OR_CHECKPOINT> \
   --policy.device=cuda \
-  --policy.dtype=bfloat16 \
-  --batch_size=32 \
-  --steps=30000 \
+  --policy.push_to_hub=false \
+  --rename_map='{"observation.images.top":"observation.images.camera1","observation.images.wrist":"observation.images.camera2"}' \
+  --batch_size=4 \
+  --steps=60000 \
   --acp.enable=true \
-  --acp.indicator_field=complementary_info.acp_indicator_<TAG> \
+  --acp.indicator_field=complementary_info.acp_indicator \
   --acp.indicator_dropout_prob=0.3 \
-  --output_dir=outputs/train/<RUN_NAME> \
+  --save_checkpoint=true \
+  --save_freq=5000 \
+  --output_dir=outputs/acp_train/<RUN_NAME> \
   --job_name=<RUN_NAME> \
-  --wandb.enable=true \
-  --policy.push_to_hub=true \
-  --policy.repo_id=<HF_USERNAME_OR_ORG>/<POLICY_REPO>
+  --wandb.enable=false
 ```
 
-`--acp.indicator_dropout_prob` controls tag drop rate in task text; `0.3` helps learn both tagged and untagged conditions.
+`indicator_dropout_prob=0.3` 用于同时学习有标签和无标签条件。
 
-Important checks:
-
-- `--acp.indicator_field` must exist in the dataset and be **binary (`0/1`)**.
-
-Multi-GPU template:
+## 离线 ACP 检查
 
 ```bash
-CUDA_VISIBLE_DEVICES=<GPU_ID_LIST> accelerate launch \
-  --multi_gpu \
-  --num_processes=<NUM_GPUS> \
-  --mixed_precision=bf16 \
-  $(which lerobot-train) \
-  --batch_size=32/<NUM_GPUS> \
-  <POLICY_TRAIN_ARGS>
+python -m lerobot.scripts.lerobot_offline_acp_eval \
+  --dataset.root=outputs/datasets/<ROUND_NAME> \
+  --policy.path=outputs/acp_train/<RUN_NAME>/checkpoints/060000/pretrained_model \
+  --num_samples=32 \
+  --device=cuda \
+  --output_dir=outputs/offline_eval/<RUN_NAME>
 ```
 
-<a id="closed-loop-rollout-and-next-round"></a>
+检查项：
 
-### 7) Closed-loop Rollout and Next Round
+- 动作 shape；
+- NaN/Inf；
+- hand action 是否在 0–100；
+- positive / negative / untagged 三种提示是否有输出差异；
+- 越界动作数量。
 
-#### AmazingHand Human-in-the-Loop
+## HIL 真机采集与评测
 
-AmazingHand is supported by the Human-in-the-loop recorder. The teleoperator
-action processor maps the SO-style leader joint names and `gripper.pos` to the
-AmazingHand follower's `joint_1..joint_5.pos` and `hand_percent.pos` fields.
-Install the hardware dependencies before connecting the robot:
+设置 `PROJECT_ROOT` 和模型路径后运行：
 
 ```bash
-pip install -e ".[amazinghand]"
+MODEL_DIR=outputs/acp_train/<RUN_NAME>/checkpoints/060000/pretrained_model \
+NUM_EPISODES=5 \
+TASK_DESCRIPTION="Put the blue block into the black box." \
+TASK_SLUG=blue_pure \
+./run_evorl_blue_eval.sh
 ```
 
-The following command records a policy-assisted round with the two cameras
-used by the AmazingHand setup:
-
-```bash
-lerobot-human-inloop-record \
-  --robot.type=amazinghand \
-  --robot.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B14114559-if00 \
-  --robot.port_hand=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B91045878-if00 \
-  --robot.id=arm \
-  --robot.cameras='{top: {type: opencv, index_or_path: /dev/video0, width: 640, height: 480, fps: 30}, wrist: {type: opencv, index_or_path: /dev/video2, width: 640, height: 480, fps: 30}}' \
-  --teleop.type=amazinghand_teleop \
-  --teleop.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B91045691-if00 \
-  --teleop.id=leader \
-  --dataset.repo_id=<HF_USERNAME_OR_ORG>/<DATASET_NAME_NEXT_ROUND> \
-  --dataset.single_task="Put the black block into the gray box." \
-  --dataset.num_episodes=50 \
-  --dataset.episode_time_s=60 \
-  --dataset.reset_time_s=30 \
-  --dataset.push_to_hub=false \
-  --display_data=true
-```
-
-Set `--dataset.single_task` to the blue-block instruction for the other task.
-Use `/dev/serial/by-id/` paths rather than temporary `/dev/ttyACM*` names when
-the devices are connected.
-
-Deploy the trained policy in human-in-loop mode and collect the next dataset round:
-
-```bash
-lerobot-human-inloop-record \
-  --robot.type=bi_so_follower \
-  --robot.left_arm_config.port=/dev/serial/by-id/<LEFT_FOLLOWER_PORT> \
-  --robot.right_arm_config.port=/dev/serial/by-id/<RIGHT_FOLLOWER_PORT> \
-  --robot.id=my_bi_so101_follower \
-  --robot.left_arm_config.cameras='{ wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<LEFT_WRIST_CAM_PATH>", width: 640, height: 480, fps: 30, fourcc: "MJPG"}}' \
-  --robot.right_arm_config.cameras='{ wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<RIGHT_WRIST_CAM_PATH>", width: 640, height: 480, fps: 30, fourcc: "MJPG"}, front: {type: intelrealsense, serial_number_or_name: "<REALSENSE_SN>", width: 640, height: 480, fps: 30, warmup_s: 2}}' \
-  --teleop.type=bi_so_leader \
-  --teleop.left_arm_config.port=/dev/serial/by-id/<LEFT_LEADER_PORT> \
-  --teleop.right_arm_config.port=/dev/serial/by-id/<RIGHT_LEADER_PORT> \
-  --teleop.id=my_bi_so101_leader \
-  --dataset.repo_id=<HF_USERNAME_OR_ORG>/<DATASET_NAME_NEXT_ROUND> \
-  --dataset.single_task="<YOUR_TASK_DESCRIPTION>" \
-  --dataset.num_episodes=<NUM_EPISODES> \
-  --dataset.episode_time_s=<EPISODE_SECONDS> \
-  --dataset.reset_time_s=<RESET_SECONDS> \
-  --dataset.push_to_hub=true \
-  --display_data=true \
-  --policy.path=<POLICY_CHECKPOINT_OR_HUB_ID> \
-  --resume=true
-```
-
-Dataset continuation options:
-
-- **Append in place:** keep `--resume=true` and continue recording into the same dataset.
-- **Merge multiple rounds:** use the official dataset editor to merge separate datasets.
-
-```bash
-lerobot-edit-dataset \
-  --repo_id=<HF_USERNAME_OR_ORG>/<MERGED_DATASET_NAME> \
-  --operation.type=merge \
-  --operation.repo_ids="['<HF_USERNAME_OR_ORG>/<DATASET_ROUND_1>','<HF_USERNAME_OR_ORG>/<DATASET_ROUND_2>']"
-```
-
-Additional data attributes vs default `lerobot-record` behavior:
-
-- `complementary_info.policy_action`: policy output action at each step.
-- `complementary_info.is_intervention`: whether current step is in intervention.
-- `complementary_info.state`: intervention state-machine state.
-- `complementary_info.collector_policy_id`: step-level action source ID (`human` or policy ID).
-- Episode metadata `episode_success`: success/failure label saved per episode.
-
-Iterative training loop (abstract):
+运行时按键：
 
 ```text
-[Multi-task demonstration data pool]
-        |
-        v
-[Offline RL pretraining for a vision-language-action policy]
-        |
-        v
-[Task-specific initialization / fine-tuning from demonstrations]
-        |
-        v
-|---- Iteration k = 1..K -------------------------------------|
-| 1) Deploy current policy π_k and collect new rollout data   |
-| 2) Merge into data pool: D <- D U new_data                  |
-| 3) Train value function on D                                |
-| 4) Infer advantage and binarize into indicator tags         |
-| 5) Train advantage-conditioned policy to get π_{k+1}        |
-|-------------------------------------------------------------|
-        |
-        v
-[Stronger policy with improved success rate and throughput]
+s = success
+f = failure
+i = intervention
+Esc = stop
 ```
 
-## Model & Dataset
+## 已完成的实验
 
-- Hugging Face model release: coming soon
-- Hugging Face dataset: [MINT-SJTU/RW-RL-Dataset](https://huggingface.co/datasets/MINT-SJTU/RW-RL-Dataset)
+- Value model：60K steps，最终附近 `loss≈3.0`。
+- ACP policy：60K steps，最终 `loss≈0.014`。
+- 离线评估：多组实验 `offline_pass=true`。
+- positive 与 negative 条件输出存在可测差异。
+- 已完成 blue 和 black-gray 任务的 HIL 数据集和视频。
+- 当前真机闭环成功率仍需固定协议后统一统计。
 
-**RW-RL Dataset** is the companion real-world reinforcement learning dataset for Evo-RL. It is organized around iterative policy improvement on real robots, including teleoperation demonstrations, human-in-the-loop intervention data, policy rollout traces, episode-level success/failure labels, intervention states, and complementary signals used for value/reward modeling.
+## 视频
 
-The dataset is designed to support offline RL, value learning, advantage-conditioned policy training, and closed-loop rollout analysis across real robot tasks. Please refer to the Hugging Face dataset card for release notes, schema details, splits, and version tags.
+项目发布包内提供：
 
-## Community Channels
+- `videos/evo-rl-amazinghand/evorl_hil_blue_side_by_side.mp4`
+- `videos/evo-rl-amazinghand/evorl_hil_black_gray_side_by_side.mp4`
 
-- WeChat official post: [Coming Soon](https://evorl.example.com/wechat-post)
-- Documentation: [`docs/README.md`](./docs/README.md)
-- GitHub Issues: [Create an issue](https://github.com/MINT-SJTU/Evo-RL/issues)
-- Email: business@evomind-tech.com
-- Get into WeChat group by scanning QR code:
+完整训练和 HIL 数据视频体积很大，不应提交 GitHub。
 
-<p align="center">
-  <img alt="EvoMind WeChat QR" src="./website/assets/images/rlgroup.jpg" width="220"/>
-  <!-- <img alt="EvoMind WeChat QR" src="./website/assets/images/WZJHOfficial.png" width="220"/> -->
-</p>
+## 注意事项
 
-- So101 Supplier WeChat Contact, So101 设备提供商:
-<p align="center">
-  <img alt="So101 Supplier" src="./website/assets/images/so101provider.jpg" width="220"/>
-</p>
-
-## Affiliations
-
-<p align="center">
-  <img alt="SJTU community visual" src="./website/assets/images/sjtu.png" height="68"/>
-  <img alt="EvoMind" src="./website/assets/images/evomind1.png" height="60"/>
-</p>
-
-## Citation
-
-```bibtex
-@misc{evorl2026,
-  title        = {Evo-RL: Towards Iterative Policy Improvement in Real-World Offline RL},
-  author       = {Evo-RL Contributors},
-  year         = {2026},
-  howpublished = {\url{https://github.com/MINT-SJTU/Evo-RL}}
-}
-```
-
-## License
-
-Apache-2.0. See [LICENSE](./LICENSE).
-
-## Star History
-
-[![Star History Chart](https://api.star-history.com/image?repos=MINT-SJTU/Evo-RL&type=date&legend=top-left)](https://www.star-history.com/?repos=MINT-SJTU%2FEvo-RL&type=date&legend=top-left)
+- `outputs/value_train/`、`outputs/acp_train/` 和完整数据集不要提交 Git。
+- 上传前先提交当前未跟踪脚本，形成稳定版本。
+- 相机字段名必须和 policy checkpoint 一致。
+- 启动 HIL 前确认没有旧的串口/相机进程占用设备。
+- 真机测试前确认急停和工作空间内无人。

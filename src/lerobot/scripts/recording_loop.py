@@ -36,8 +36,10 @@ from lerobot.processor import (
 from lerobot.robots import Robot
 from lerobot.scripts.recording_hil import (
     INTERVENTION_STATE_ACTIVE,
+    INTERVENTION_STATE_ALIGN,
     INTERVENTION_STATE_POLICY,
     INTERVENTION_STATE_RELEASE,
+    get_robot_action_for_alignment,
     ACPInferenceConfig,
     PolicySyncDualArmExecutor,
     _capture_policy_runtime_state,
@@ -52,6 +54,23 @@ from lerobot.utils.utils import get_safe_torch_device
 from lerobot.utils.visualization_utils import log_rerun_data
 
 T = TypeVar("T")
+
+
+def _smooth_robot_action(
+    action: RobotAction,
+    previous_action: RobotAction | None,
+    *,
+    alpha: float,
+) -> RobotAction:
+    """Apply an EMA low-pass filter to numeric action values."""
+    if not 0.0 < alpha <= 1.0:
+        raise ValueError(f"action smoothing alpha must be in (0, 1], got {alpha}")
+    if previous_action is None:
+        return dict(action)
+    return {
+        key: alpha * float(value) + (1.0 - alpha) * float(previous_action.get(key, value))
+        for key, value in action.items()
+    }
 
 
 """ --------------- record_loop() data flow --------------------------
@@ -114,12 +133,15 @@ def record_loop(
     acp_inference: ACPInferenceConfig | None = None,
     communication_retry_timeout_s: float = 2.0,
     communication_retry_interval_s: float = 0.1,
+    action_smoothing_alpha: float = 1.0,
 ):
     if acp_inference is None:
         acp_inference = ACPInferenceConfig()
 
     if dataset is not None and dataset.fps != fps:
         raise ValueError(f"The dataset fps should be equal to requested fps ({dataset.fps} != {fps}).")
+    if not 0.0 < action_smoothing_alpha <= 1.0:
+        raise ValueError(f"action_smoothing_alpha must be in (0, 1], got {action_smoothing_alpha}")
 
     teleop_arm = teleop_keyboard = None
     if isinstance(teleop, list):
@@ -161,6 +183,8 @@ def record_loop(
     intervention_state = INTERVENTION_STATE_POLICY
     last_teleop_action: RobotAction | None = None
     teleop_fallback_warned = False
+    previous_policy_action: RobotAction | None = None
+    raw_policy_action_for_storage: RobotAction | None = None
 
     teleop_arm_for_mode_switch: Any | None = None
     if isinstance(teleop, Teleoperator):
@@ -192,8 +216,9 @@ def record_loop(
         uncond_policy_runtime_state = _capture_policy_runtime_state(policy)
 
     if intervention_enabled:
-        # Start in S0: policy drives both arms, teleop arm should accept feedback commands.
-        set_teleop_manual_control(False)
+        # Start in S0: policy drives the follower directly. Keep the leader
+        # backdrivable until an intervention alignment is requested.
+        set_teleop_manual_control(True)
 
     def run_with_connection_retry(action_name: str, fn: Callable[[], T]) -> T:
         timeout_s = max(communication_retry_timeout_s, 0.0)
@@ -244,15 +269,28 @@ def record_loop(
             events["exit_early"] = False
             break
 
+        # Read the follower state once per cycle and reuse it for intervention
+        # alignment. A second immediate bus read can transiently fail.
+        obs = robot.get_observation()
+
         if events.get("toggle_intervention", False):
             events["toggle_intervention"] = False
             if intervention_enabled:
                 if intervention_state == INTERVENTION_STATE_POLICY:
+                    # Official HIL pause: hold the follower and actively move
+                    # the leader to the follower pose before takeover.
+                    if hasattr(teleop_arm_for_mode_switch, "align_to_robot_pose"):
+                        alignment_action = get_robot_action_for_alignment(obs, robot)
+                        teleop_arm_for_mode_switch.align_to_robot_pose(alignment_action)
+                    intervention_state = INTERVENTION_STATE_ALIGN
+                    logging.info("Intervention paused: leader is being aligned to the follower pose (S1).")
+                elif intervention_state == INTERVENTION_STATE_ALIGN:
                     set_teleop_manual_control(True)
                     intervention_state = INTERVENTION_STATE_ACTIVE
-                    logging.info("Intervention enabled (S1): teleop actions now override policy execution.")
+                    logging.info("Intervention takeover enabled (S2): teleop actions now override policy execution.")
                 else:
-                    set_teleop_manual_control(False)
+                    # Policy drives the follower directly. Do not touch the
+                    # leader torque state on release; it must remain free.
                     intervention_state = INTERVENTION_STATE_RELEASE
                     if policy is not None and preprocessor is not None and postprocessor is not None:
                         policy.reset()
@@ -261,14 +299,12 @@ def record_loop(
                         if acp_inference.enable and acp_inference.use_cfg:
                             cond_policy_runtime_state = _capture_policy_runtime_state(policy)
                             uncond_policy_runtime_state = _capture_policy_runtime_state(policy)
+                        previous_policy_action = None
                     if policy is not None and preprocessor is not None and postprocessor is not None:
                         logging.info("Policy cache reset on release: next policy action is recomputed.")
                     logging.info("Intervention release requested (S2): returning control to policy.")
             else:
                 logging.info("Intervention toggle ignored because policy+teleop are not both active.")
-
-        # Get robot observation
-        obs = robot.get_observation()
 
         # Applies a pipeline to the raw robot observation, default is IdentityProcessor
         obs_processed = robot_observation_processor(obs)
@@ -279,11 +315,12 @@ def record_loop(
         # Get action from policy and/or teleop
         act_processed_policy: RobotAction | None = None
         act_processed_teleop: RobotAction | None = None
+        raw_policy_action_for_storage = None
         if (
             policy is not None
             and preprocessor is not None
             and postprocessor is not None
-            and not (intervention_enabled and intervention_state == INTERVENTION_STATE_ACTIVE)
+            and not (intervention_enabled and intervention_state in (INTERVENTION_STATE_ALIGN, INTERVENTION_STATE_ACTIVE))
         ):
             policy_action = _predict_policy_action_with_acp_inference(
                 observation_frame=observation_frame,
@@ -298,7 +335,13 @@ def record_loop(
                 cond_runtime_state=cond_policy_runtime_state,
                 uncond_runtime_state=uncond_policy_runtime_state,
             )
-            act_processed_policy = make_robot_action(policy_action, dataset.features)
+            raw_policy_action_for_storage = make_robot_action(policy_action, dataset.features)
+            act_processed_policy = dict(raw_policy_action_for_storage)
+            if action_smoothing_alpha < 1.0:
+                act_processed_policy = _smooth_robot_action(
+                    act_processed_policy, previous_policy_action, alpha=action_smoothing_alpha
+                )
+            previous_policy_action = dict(act_processed_policy)
 
         if isinstance(teleop, Teleoperator):
             act = run_with_connection_retry("teleop.get_action", teleop.get_action)
@@ -326,14 +369,18 @@ def record_loop(
             last_teleop_action = act_processed_teleop
             teleop_fallback_warned = False
 
-        policy_action_for_storage = (
-            act_processed_policy if act_processed_policy is not None else zero_policy_action
-        )
+        policy_action_for_storage = raw_policy_action_for_storage or zero_policy_action
 
         is_intervention = 0.0
-        if intervention_enabled and intervention_state == INTERVENTION_STATE_ACTIVE:
+        if intervention_enabled and intervention_state in (INTERVENTION_STATE_ALIGN, INTERVENTION_STATE_ACTIVE):
             is_intervention = 1.0
-            if act_processed_teleop is not None:
+            if intervention_state == INTERVENTION_STATE_ALIGN:
+                # Alignment is deliberately not an automatic takeover. The
+                # operator must press `i` a second time after the leader has
+                # reached the commanded pose, matching the official
+                # pause-then-takeover protocol.
+                action_values = {k: obs_processed[k] for k in robot.action_features if k in obs_processed}
+            elif act_processed_teleop is not None:
                 action_values = act_processed_teleop
             elif last_teleop_action is not None:
                 action_values = last_teleop_action

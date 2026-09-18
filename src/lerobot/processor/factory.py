@@ -30,7 +30,11 @@ def make_default_teleop_action_processor(
     tuple[RobotAction, RobotObservation], RobotAction
 ]:
     steps = [IdentityProcessorStep()]
-    if robot_type == "amazinghand" and teleop_type == "amazinghand_teleop":
+    if robot_type == "amazinghand" and teleop_type in {
+        "amazinghand_teleop",
+        "so100_leader",
+        "so101_leader",
+    }:
         from .amazinghand_processor import AmazingHandTeleopToRobotActionProcessorStep
 
         steps.insert(0, AmazingHandTeleopToRobotActionProcessorStep())

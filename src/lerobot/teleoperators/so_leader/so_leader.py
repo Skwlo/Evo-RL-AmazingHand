@@ -137,12 +137,12 @@ class SOLeader(Teleoperator):
     def set_manual_control(self, enabled: bool) -> None:
         if enabled:
             if not self._manual_control_enabled:
-                self.bus.disable_torque()
+                self.bus.disable_torque(num_retry=5)
                 self._manual_control_enabled = True
             return
 
         if self._manual_control_enabled:
-            self.bus.enable_torque()
+            self.bus.enable_torque(num_retry=5)
             self._manual_control_enabled = False
 
     def setup_motors(self) -> None:
@@ -165,10 +165,29 @@ class SOLeader(Teleoperator):
         # For phase-A dual-arm execution, reuse leader as a commanded arm by
         # mapping `{joint}.pos` to motor goal positions.
         self.set_manual_control(False)
+        if any(key.startswith("joint_") for key in feedback):
+            feedback = self.robot_action_to_leader_action(feedback)
         goal_pos = {key.removesuffix(".pos"): val for key, val in feedback.items() if key.endswith(".pos")}
         if not goal_pos:
             return
         self.bus.sync_write("Goal_Position", goal_pos)
+
+    @staticmethod
+    def robot_action_to_leader_action(action: dict[str, float]) -> dict[str, float]:
+        mapping = {
+            "joint_1.pos": "shoulder_pan.pos",
+            "joint_2.pos": "shoulder_lift.pos",
+            "joint_3.pos": "elbow_flex.pos",
+            "joint_4.pos": "wrist_flex.pos",
+            "joint_5.pos": "wrist_roll.pos",
+            "hand_percent.pos": "gripper.pos",
+        }
+        return {mapping.get(key, key): value for key, value in action.items() if key in mapping}
+
+    @check_if_not_connected
+    def align_to_robot_pose(self, robot_action: dict[str, float]) -> None:
+        """Move the leader to the follower pose before human takeover."""
+        self.send_feedback(self.robot_action_to_leader_action(robot_action))
 
     @check_if_not_connected
     def disconnect(self) -> None:

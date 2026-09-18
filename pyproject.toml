@@ -216,7 +216,9 @@ lerobot-human-inloop-record="lerobot.scripts.lerobot_human_inloop_record:main"
 lerobot-value-train="lerobot.scripts.lerobot_value_train:main"
 lerobot-value-infer="lerobot.scripts.lerobot_value_infer:main"
 lerobot-dataset-report="lerobot.scripts.lerobot_dataset_report:main"
+lerobot-offline-acp-eval="lerobot.scripts.lerobot_offline_acp_eval:main"
 lerobot-export-boundary-frames="lerobot.scripts.lerobot_export_boundary_frames:main"
+lerobot-prepare-evorl-round="lerobot.scripts.lerobot_prepare_evorl_round:main"
 
 # ---------------- Tool Configurations ----------------
 [tool.setuptools.packages.find]

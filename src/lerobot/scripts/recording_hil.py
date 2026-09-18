@@ -44,6 +44,18 @@ POLICY_RUNTIME_STATE_KEYS = ("_action_queue", "_queues", "_prev_mean")
 INTERVENTION_STATE_POLICY = 0.0
 INTERVENTION_STATE_ACTIVE = 1.0
 INTERVENTION_STATE_RELEASE = 2.0
+INTERVENTION_STATE_ALIGN = 3.0
+
+
+def get_robot_action_for_alignment(
+    observation: dict[str, Any], robot: Robot
+) -> RobotAction:
+    """Extract the follower action pose used to align the teleoperator."""
+    return {
+        key: float(observation[key])
+        for key in robot.action_features
+        if key in observation
+    }
 
 
 def _get_torch_rng_state(device: torch.device) -> tuple[torch.Tensor, torch.Tensor | None]:

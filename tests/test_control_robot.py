@@ -40,6 +40,7 @@ from lerobot.scripts.lerobot_record import (
     RecordConfig,
     _capture_policy_runtime_state,
     _predict_policy_action_with_acp_inference,
+    _smooth_robot_action,
     record,
     record_loop,
 )
@@ -49,6 +50,16 @@ from lerobot.utils.recording_annotations import EPISODE_SUCCESS
 from tests.fixtures.constants import DUMMY_REPO_ID
 from tests.mocks.mock_robot import MockRobot, MockRobotConfig
 from tests.mocks.mock_teleop import MockTeleop, MockTeleopConfig
+
+
+def test_smooth_robot_action_applies_ema_and_preserves_keys():
+    previous = {"joint_1.pos": 10.0, "joint_2.pos": -2.0}
+    current = {"joint_1.pos": 20.0, "joint_2.pos": 6.0}
+
+    smoothed = _smooth_robot_action(current, previous, alpha=0.25)
+
+    assert smoothed == {"joint_1.pos": 12.5, "joint_2.pos": 0.0}
+    assert current == {"joint_1.pos": 20.0, "joint_2.pos": 6.0}
 
 
 def test_calibrate():

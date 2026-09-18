@@ -60,6 +60,7 @@ class AmazingHandRobot(Robot):
         )
         self._hand_connected = False
         self._hand_ids = list(HAND_MOTOR_IDS)
+        self._last_arm_observation = {f"joint_{i}.pos": 0.0 for i in range(1, 6)}
         self._last_hand_read_monotonic = 0.0
         self._last_hand_joint_positions_deg = hand_percent_to_joint_positions(
             100.0,
@@ -199,9 +200,10 @@ class AmazingHandRobot(Robot):
         try:
             obs_dict = self.bus.sync_read("Present_Position", num_retry=1)
             obs_dict = {f"{motor}.pos": val for motor, val in obs_dict.items()}
+            self._last_arm_observation = obs_dict.copy()
         except Exception:
             logger.warning("Right arm observation read failed; using empty arm observation.", exc_info=True)
-            obs_dict = {}
+            obs_dict = self._last_arm_observation.copy()
         try:
             hand_positions_deg = self._get_cached_hand_positions_deg()
         except Exception:
